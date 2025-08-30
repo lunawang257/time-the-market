@@ -48,6 +48,110 @@ def load_data(csv_file):
         raise Exception(f"Error loading CSV file: {e}")
 
 
+def load_dividend_data(dividend_file):
+    """
+    Load dividend data from CSV file.
+
+    Args:
+        dividend_file (str): Path to the dividend CSV file
+
+    Returns:
+        list: List of dictionaries with 'date' and 'dividend' keys
+    """
+    try:
+        data = []
+        with open(dividend_file, 'r') as file:
+            # Read CSV without headers (date, dividend format)
+            for line in file:
+                try:
+                    parts = line.strip().split(',')
+                    if len(parts) == 2:
+                        date = datetime.strptime(parts[0], '%Y-%m-%d')
+                        dividend = float(parts[1])
+                        data.append({'date': date, 'dividend': dividend})
+                except (ValueError, IndexError) as e:
+                    continue  # Skip invalid rows
+
+        if not data:
+            raise ValueError("No valid dividend data found in CSV file")
+
+        # Sort by date to ensure chronological order
+        data.sort(key=lambda x: x['date'])
+
+        return data
+
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Dividend file not found: {dividend_file}")
+    except Exception as e:
+        raise Exception(f"Error loading dividend file: {e}")
+
+
+def apply_dividends_to_prices(price_data, dividend_data):
+    """
+    Apply dividends to prices by distributing them quarterly.
+
+    Args:
+        price_data (list): List of price data dictionaries
+        dividend_data (list): List of dividend data dictionaries (dividend yields as decimals)
+
+    Returns:
+        list: List of price data with dividends applied
+    """
+    # Create a copy of price data to modify
+    adjusted_data = []
+    for item in price_data:
+        adjusted_data.append({
+            'date': item['date'],
+            'adj_close': item['adj_close'],
+            'original_adj_close': item['adj_close']  # Keep original for reference
+        })
+
+    # Group dividends by year
+    yearly_dividends = {}
+    for dividend_item in dividend_data:
+        year = dividend_item['date'].year
+        if year not in yearly_dividends:
+            yearly_dividends[year] = []
+        yearly_dividends[year].append(dividend_item)
+
+    # Apply dividends quarterly for each year
+    for year, year_dividends in yearly_dividends.items():
+        # Calculate average dividend yield for the year
+        avg_dividend_yield = sum(item['dividend'] for item in year_dividends) / len(year_dividends)
+        quarterly_yield = avg_dividend_yield / 4  # Split into 4 equal parts
+
+        # Define quarter end dates
+        quarter_ends = [
+            datetime(year, 3, 31),
+            datetime(year, 6, 30),
+            datetime(year, 9, 30),
+            datetime(year, 12, 31)
+        ]
+
+        # Apply quarterly dividends
+        for quarter_end in quarter_ends:
+            # Find the closest trading day before or on the quarter end
+            closest_day = None
+            min_days_diff = float('inf')
+
+            for i, price_item in enumerate(adjusted_data):
+                days_diff = (quarter_end - price_item['date']).days
+                if 0 <= days_diff < min_days_diff:
+                    min_days_diff = days_diff
+                    closest_day = i
+
+            # Apply dividend yield to all subsequent prices
+            if closest_day is not None:
+                # Calculate the dividend amount based on the price at the quarter end
+                quarter_end_price = adjusted_data[closest_day]['adj_close']
+                quarterly_dividend_amount = quarter_end_price * quarterly_yield
+
+                for i in range(closest_day, len(adjusted_data)):
+                    adjusted_data[i]['adj_close'] += quarterly_dividend_amount
+
+    return adjusted_data
+
+
 def calculate_daily_returns(data):
     """
     Calculate daily returns (percentage change) from adjusted close prices.
@@ -287,13 +391,17 @@ def skip_best_worst_years(data, skip_best_years, skip_worst_years):
 
 def calculate_annualized_return(data):
     """
-    Calculate the annualized return from the adjusted close prices.
+    Calculate the annualized return from the adjusted close prices (including dividends).
+
+    Since dividends are applied to subsequent prices, the final price already includes
+    the cumulative effect of all dividends. This function calculates the total return
+    (price appreciation + dividends) annualized over the time period.
 
     Args:
         data (list): List of dictionaries with 'date' and 'adj_close' keys
 
     Returns:
-        float: Annualized return as a percentage
+        float: Annualized return as a percentage (including dividends)
     """
     if len(data) < 2:
         return 0.0
@@ -310,6 +418,7 @@ def calculate_annualized_return(data):
         return 0.0
 
     # Calculate CAGR: (final_price / initial_price)^(1/years) - 1
+    # The final price includes cumulative dividends, so this gives total return
     total_return_ratio = final_price / initial_price
     annualized_return = (total_return_ratio ** (1 / years) - 1) * 100
 
@@ -450,6 +559,12 @@ Examples:
     )
 
     parser.add_argument(
+        '--dividend-file',
+        default='sp500-dividends.csv',
+        help='Dividend CSV file path (default: sp500-dividends.csv)'
+    )
+
+    parser.add_argument(
         '--skip-best-day',
         type=int,
         default=0,
@@ -499,11 +614,36 @@ Examples:
         data = load_data(args.input_file)
         print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
 
-                # Calculate daily returns
+        # Load and apply dividends if dividend file exists
+        try:
+            print(f"Loading dividend data from {args.dividend_file}...")
+            dividend_data = load_dividend_data(args.dividend_file)
+            print(f"Loaded {len(dividend_data)} dividend records")
+
+            # Store original final price before dividend adjustment
+            original_final_price = data[-1]['adj_close']
+            print(f"Final price before dividend adjustment: ${original_final_price:.2f}")
+
+            # Apply dividends to prices
+            print("Applying dividends to prices...")
+            data = apply_dividends_to_prices(data, dividend_data)
+            print("Dividends applied successfully")
+
+            # Show final price after dividend adjustment
+            adjusted_final_price = data[-1]['adj_close']
+            print(f"Final price after dividend adjustment: ${adjusted_final_price:.2f}")
+            print(f"Total dividend impact: ${adjusted_final_price - original_final_price:.2f}")
+
+        except FileNotFoundError:
+            print(f"Dividend file {args.dividend_file} not found, proceeding without dividends")
+        except Exception as e:
+            print(f"Error loading dividends: {e}, proceeding without dividends")
+
+        # Calculate daily returns
         print("Calculating daily returns...")
         data_with_returns = calculate_daily_returns(data)
 
-                # Calculate monthly returns
+        # Calculate monthly returns
         print("Calculating monthly returns...")
         data_with_monthly_returns = calculate_monthly_returns(data)
 

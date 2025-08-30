@@ -62,11 +62,11 @@ def calculate_daily_returns(data):
     
     for i in range(len(data)):
         if i == 0:
-            # First day has no return
+            # First day has 0% return
             result.append({
                 'date': data[i]['date'],
                 'adj_close': data[i]['adj_close'],
-                'daily_return': None
+                'daily_return': 0.0
             })
         else:
             # Calculate daily return as percentage change
@@ -95,11 +95,8 @@ def skip_best_worst_days(data, skip_best_days, skip_worst_days):
     Returns:
         list: List with specified days removed
     """
-    # Filter out days with None daily_return (first day)
-    valid_data = [item for item in data if item['daily_return'] is not None]
-    
     # Sort by daily return in descending order (best to worst)
-    sorted_data = sorted(valid_data, key=lambda x: x['daily_return'], reverse=True)
+    sorted_data = sorted(data, key=lambda x: x['daily_return'], reverse=True)
     
     # Get the best and worst days to skip
     best_days_to_skip = sorted_data[:skip_best_days]
@@ -146,18 +143,15 @@ def calculate_accumulated_return_from_returns(data_with_returns):
     Returns:
         float: Accumulated return as a percentage
     """
-    if len(data_with_returns) < 2:
+    if len(data_with_returns) < 1:
         return 0.0
     
-    # Filter out None returns (first day)
-    valid_returns = [item['daily_return'] for item in data_with_returns if item['daily_return'] is not None]
-    
-    if not valid_returns:
-        return 0.0
+    # Get all daily returns (first day is now 0.0)
+    returns = [item['daily_return'] for item in data_with_returns]
     
     # Calculate compounded return: (1 + r1) * (1 + r2) * ... * (1 + rn) - 1
     # Convert percentage returns to decimal
-    decimal_returns = [r / 100 for r in valid_returns]
+    decimal_returns = [r / 100 for r in returns]
     
     # Calculate cumulative product
     cumulative_return = 1.0
@@ -239,9 +233,8 @@ Examples:
             
             # Show the best and worst days that were skipped
             if args.skip_best_day > 0 or args.skip_worst_day > 0:
-                # Get valid data for sorting
-                valid_data = [item for item in data_with_returns if item['daily_return'] is not None]
-                sorted_data = sorted(valid_data, key=lambda x: x['daily_return'], reverse=True)
+                # Sort all data by daily return (first day is 0.0)
+                sorted_data = sorted(data_with_returns, key=lambda x: x['daily_return'], reverse=True)
                 
                 if args.skip_best_day > 0:
                     print(f"\nBest {args.skip_best_day} days skipped:")

@@ -83,6 +83,62 @@ def calculate_daily_returns(data):
     return result
 
 
+def calculate_monthly_returns(data):
+    """
+    Calculate monthly returns (last day of month relative to last day of previous month).
+
+    Args:
+        data (list): List of dictionaries with 'date' and 'adj_close' keys
+
+    Returns:
+        list: List of dictionaries with 'date', 'adj_close', and 'monthly_return' keys
+    """
+    result = []
+
+    # Group data by year and month
+    monthly_data = {}
+    for item in data:
+        year_month = (item['date'].year, item['date'].month)
+        if year_month not in monthly_data:
+            monthly_data[year_month] = []
+        monthly_data[year_month].append(item)
+
+    # Sort year-month combinations
+    sorted_months = sorted(monthly_data.keys())
+
+    for i, (year, month) in enumerate(sorted_months):
+        month_data = monthly_data[(year, month)]
+
+        # Get the last day of the month (highest day number)
+        last_day_of_month = max(month_data, key=lambda x: x['date'].day)
+
+        if i == 0:
+            # First month has 0% return
+            result.append({
+                'date': last_day_of_month['date'],
+                'adj_close': last_day_of_month['adj_close'],
+                'monthly_return': 0.0
+            })
+        else:
+            # Get the last day of the previous month
+            prev_year, prev_month = sorted_months[i-1]
+            prev_month_data = monthly_data[(prev_year, prev_month)]
+            last_day_of_prev_month = max(prev_month_data, key=lambda x: x['date'].day)
+
+            # Calculate monthly return as percentage change
+            prev_price = last_day_of_prev_month['adj_close']
+            curr_price = last_day_of_month['adj_close']
+            monthly_return = ((curr_price - prev_price) / prev_price) * 100
+
+            result.append({
+                'date': last_day_of_month['date'],
+                'adj_close': last_day_of_month['adj_close'],
+                'monthly_return': monthly_return
+            })
+
+    return result
+
+
 def skip_best_worst_days(data, skip_best_days, skip_worst_days):
     """
     Skip the specified number of best and worst performing days.
@@ -108,6 +164,36 @@ def skip_best_worst_days(data, skip_best_days, skip_worst_days):
         skip_dates.add(day['date'])
 
     # Filter out the days to skip
+    result = [item for item in data if item['date'] not in skip_dates]
+
+    return result
+
+
+def skip_best_worst_months(data, skip_best_months, skip_worst_months):
+    """
+    Skip the specified number of best and worst performing months.
+
+    Args:
+        data (list): List of dictionaries with 'date', 'adj_close', and 'monthly_return' keys
+        skip_best_months (int): Number of best performing months to skip
+        skip_worst_months (int): Number of worst performing months to skip
+
+    Returns:
+        list: List with specified months removed
+    """
+    # Sort by monthly return in descending order (best to worst)
+    sorted_data = sorted(data, key=lambda x: x['monthly_return'], reverse=True)
+
+    # Get the best and worst months to skip
+    best_months_to_skip = sorted_data[:skip_best_months]
+    worst_months_to_skip = sorted_data[-skip_worst_months:] if skip_worst_months > 0 else []
+
+    # Create sets of dates to skip for efficient lookup
+    skip_dates = set()
+    for month in best_months_to_skip + worst_months_to_skip:
+        skip_dates.add(month['date'])
+
+    # Filter out the months to skip
     result = [item for item in data if item['date'] not in skip_dates]
 
     return result
@@ -182,6 +268,44 @@ def calculate_annualized_return_from_returns(data_with_returns):
     return annualized_return
 
 
+def calculate_annualized_return_from_monthly_returns(data_with_monthly_returns):
+    """
+    Calculate the annualized return by compounding monthly returns.
+
+    Args:
+        data_with_monthly_returns (list): List of dictionaries with 'date' and 'monthly_return' keys
+
+    Returns:
+        float: Annualized return as a percentage
+    """
+    if len(data_with_monthly_returns) < 1:
+        return 0.0
+
+    # Get all monthly returns (first month is now 0.0)
+    returns = [item['monthly_return'] for item in data_with_monthly_returns]
+
+    # Calculate compounded return: (1 + r1) * (1 + r2) * ... * (1 + rn) - 1
+    # Convert percentage returns to decimal
+    decimal_returns = [r / 100 for r in returns]
+
+    # Calculate cumulative product
+    cumulative_return = 1.0
+    for r in decimal_returns:
+        cumulative_return *= (1 + r)
+
+    # Calculate the number of years between first and last date
+    start_date = data_with_monthly_returns[0]['date']
+    end_date = data_with_monthly_returns[-1]['date']
+    years = (end_date - start_date).days / 365.25
+
+    if years <= 0:
+        return 0.0
+
+    # Calculate annualized return: (cumulative_return)^(1/years) - 1
+    annualized_return = (cumulative_return ** (1 / years) - 1) * 100
+    return annualized_return
+
+
 def main():
     """Main function to run the analysis."""
     parser = argparse.ArgumentParser(
@@ -215,6 +339,20 @@ Examples:
         help='Number of worst performing days to skip (default: 0)'
     )
 
+    parser.add_argument(
+        '--skip-best-month',
+        type=int,
+        default=0,
+        help='Number of best performing months to skip (default: 0)'
+    )
+
+    parser.add_argument(
+        '--skip-worst-month',
+        type=int,
+        default=0,
+        help='Number of worst performing months to skip (default: 0)'
+    )
+
     args = parser.parse_args()
 
     try:
@@ -223,9 +361,13 @@ Examples:
         data = load_data(args.input_file)
         print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
 
-        # Calculate daily returns
+                # Calculate daily returns
         print("Calculating daily returns...")
         data_with_returns = calculate_daily_returns(data)
+
+        # Calculate monthly returns
+        print("Calculating monthly returns...")
+        data_with_monthly_returns = calculate_monthly_returns(data)
 
         # Calculate original annualized return
         original_return = calculate_annualized_return(data)
@@ -266,8 +408,45 @@ Examples:
                     worst_days = sorted_data[-args.skip_worst_day:]
                     for day in worst_days:
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
-        else:
-            print("No days skipped (both --skip-best-day and --skip-worst-day are 0)")
+
+        # Skip best and worst months
+        if args.skip_best_month > 0 or args.skip_worst_month > 0:
+            print(f"\nSkipping {args.skip_best_month} best months and {args.skip_worst_month} worst months...")
+            filtered_monthly_data = skip_best_worst_months(data_with_monthly_returns, args.skip_best_month, args.skip_worst_month)
+
+            # Calculate annualized return from the filtered monthly data (after removing best/worst months)
+            filtered_monthly_return = calculate_annualized_return_from_monthly_returns(filtered_monthly_data)
+            print(f"Annualized return after skipping best/worst months: {filtered_monthly_return:.2f}%")
+
+            # Show the difference
+            difference = filtered_monthly_return - original_return
+            print(f"Difference: {difference:+.2f}%")
+
+            # Show some statistics
+            print(f"\nMonthly Statistics:")
+            print(f"  Original months: {len(data_with_monthly_returns)}")
+            print(f"  Months after filtering: {len(filtered_monthly_data)}")
+            print(f"  Months removed: {len(data_with_monthly_returns) - len(filtered_monthly_data)}")
+
+            # Show the best and worst months that were skipped
+            if args.skip_best_month > 0 or args.skip_worst_month > 0:
+                # Sort all monthly data by monthly return (first month is 0.0)
+                sorted_monthly_data = sorted(data_with_monthly_returns, key=lambda x: x['monthly_return'], reverse=True)
+
+                if args.skip_best_month > 0:
+                    print(f"\nBest {args.skip_best_month} months skipped:")
+                    best_months = sorted_monthly_data[:args.skip_best_month]
+                    for month in best_months:
+                        print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
+
+                if args.skip_worst_month > 0:
+                    print(f"\nWorst {args.skip_worst_month} months skipped:")
+                    worst_months = sorted_monthly_data[-args.skip_worst_month:]
+                    for month in worst_months:
+                        print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
+
+        if args.skip_best_day == 0 and args.skip_worst_day == 0 and args.skip_best_month == 0 and args.skip_worst_month == 0:
+            print("No days or months skipped (all skip parameters are 0)")
 
     except Exception as e:
         print(f"Error: {e}")

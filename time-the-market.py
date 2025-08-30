@@ -565,42 +565,42 @@ Examples:
     )
 
     parser.add_argument(
-        '--skip-best-day',
+        '-bd', '--skip-best-day',
         type=int,
         default=0,
         help='Number of best performing days to skip (default: 0)'
     )
 
     parser.add_argument(
-        '--skip-worst-day',
+        '-wd', '--skip-worst-day',
         type=int,
         default=0,
         help='Number of worst performing days to skip (default: 0)'
     )
 
     parser.add_argument(
-        '--skip-best-month',
+        '-bm', '--skip-best-month',
         type=int,
         default=0,
         help='Number of best performing months to skip (default: 0)'
     )
 
     parser.add_argument(
-        '--skip-worst-month',
+        '-wm', '--skip-worst-month',
         type=int,
         default=0,
         help='Number of worst performing months to skip (default: 0)'
     )
 
     parser.add_argument(
-        '--skip-best-year',
+        '-by', '--skip-best-year',
         type=int,
         default=0,
         help='Number of best performing years to skip (default: 0)'
     )
 
     parser.add_argument(
-        '--skip-worst-year',
+        '-wy', '--skip-worst-year',
         type=int,
         default=0,
         help='Number of worst performing years to skip (default: 0)'

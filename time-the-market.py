@@ -770,24 +770,24 @@ Examples:
         original_annualized_return = calculate_annualized_return(data)
         original_accumulated_return = calculate_accumulated_return(data)
         print(f"Original annualized return: {original_annualized_return:.2f}%")
-        print(f"Original accumulated return: {original_accumulated_return:.2f}%")
+        print(f"Original accumulated return: {original_accumulated_return/100:.1f}x")
 
         # Skip best and worst days
         if args.skip_best_day > 0 or args.skip_worst_day > 0:
             print(f"Skipping {args.skip_best_day} best days and {args.skip_worst_day} worst days...")
             filtered_data = skip_best_worst_days(data_with_returns, args.skip_best_day, args.skip_worst_day)
 
-                        # Calculate returns from the filtered data (after removing best/worst days)
+                                    # Calculate returns from the filtered data (after removing best/worst days)
             filtered_annualized_return = calculate_annualized_return_from_returns(filtered_data)
             filtered_accumulated_return = calculate_accumulated_return_from_returns(filtered_data)
             print(f"Annualized return after skipping best/worst days: {filtered_annualized_return:.2f}%")
-            print(f"Accumulated return after skipping best/worst days: {filtered_accumulated_return:.2f}%")
 
             # Show the differences
             annualized_difference = filtered_annualized_return - original_annualized_return
             accumulated_difference = filtered_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {annualized_difference:+.2f}%")
-            print(f"Accumulated return difference: {accumulated_difference:+.2f}%")
+            print(f"Accumulated return after skipping best/worst days: {filtered_accumulated_return/100:.1f}x")
+            print(f"Accumulated return difference: {accumulated_difference/100:+.1f}x")
 
             # Show some statistics
             print(f"\nStatistics:")
@@ -818,17 +818,17 @@ Examples:
             print(f"\nSkipping {args.skip_best_month} best months and {args.skip_worst_month} worst months...")
             filtered_monthly_data = skip_best_worst_months(data_with_monthly_returns, args.skip_best_month, args.skip_worst_month)
 
-                        # Calculate returns from the filtered monthly data (after removing best/worst months)
+                                    # Calculate returns from the filtered monthly data (after removing best/worst months)
             filtered_monthly_annualized_return = calculate_annualized_return_from_monthly_returns(filtered_monthly_data)
             filtered_monthly_accumulated_return = calculate_accumulated_return_from_monthly_returns(filtered_monthly_data)
             print(f"Annualized return after skipping best/worst months: {filtered_monthly_annualized_return:.2f}%")
-            print(f"Accumulated return after skipping best/worst months: {filtered_monthly_accumulated_return:.2f}%")
 
             # Show the differences
             monthly_annualized_difference = filtered_monthly_annualized_return - original_annualized_return
             monthly_accumulated_difference = filtered_monthly_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {monthly_annualized_difference:+.2f}%")
-            print(f"Accumulated return difference: {monthly_accumulated_difference:+.2f}%")
+            print(f"Accumulated return after skipping best/worst months: {filtered_monthly_accumulated_return/100:.1f}x")
+            print(f"Accumulated return difference: {monthly_accumulated_difference/100:+.1f}x")
 
             # Show some statistics
             print(f"\nMonthly Statistics:")
@@ -869,7 +869,7 @@ Examples:
             yearly_accumulated_difference = filtered_yearly_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {yearly_annualized_difference:+.2f}%")
 
-            print(f"Accumulated return after skipping best/worst years: {filtered_yearly_accumulated_return/100:.0f}x")
+            print(f"Accumulated return after skipping best/worst years: {filtered_yearly_accumulated_return/100:.1f}x")
             print(f"Accumulated return difference: {yearly_accumulated_difference/100:+.0f}x")
 
             # Show some statistics

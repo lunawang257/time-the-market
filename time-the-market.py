@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""
+Time the Market - Stock Analysis Tool
+
+This script analyzes stock data by calculating accumulated returns after skipping
+the best and worst performing days based on daily price changes.
+"""
+
+import argparse
+import csv
+from datetime import datetime
+from pathlib import Path
+
+
+def load_data(csv_file):
+    """
+    Load stock data from CSV file.
+    
+    Args:
+        csv_file (str): Path to the CSV file
+        
+    Returns:
+        list: List of dictionaries with 'date' and 'adj_close' keys
+    """
+    try:
+        data = []
+        with open(csv_file, 'r') as file:
+            reader = csv.DictReader(file)
+            for row in reader:
+                try:
+                    date = datetime.strptime(row['Date'], '%Y-%m-%d')
+                    adj_close = float(row['Adj Close'])
+                    data.append({'date': date, 'adj_close': adj_close})
+                except (ValueError, KeyError) as e:
+                    continue  # Skip invalid rows
+        
+        if not data:
+            raise ValueError("No valid data found in CSV file")
+        
+        # Sort by date to ensure chronological order
+        data.sort(key=lambda x: x['date'])
+        
+        return data
+        
+    except FileNotFoundError:
+        raise FileNotFoundError(f"CSV file not found: {csv_file}")
+    except Exception as e:
+        raise Exception(f"Error loading CSV file: {e}")
+
+
+def calculate_daily_returns(data):
+    """
+    Calculate daily returns (percentage change) from adjusted close prices.
+    
+    Args:
+        data (list): List of dictionaries with 'date' and 'adj_close' keys
+        
+    Returns:
+        list: List of dictionaries with 'date', 'adj_close', and 'daily_return' keys
+    """
+    result = []
+    
+    for i in range(len(data)):
+        if i == 0:
+            # First day has no return
+            result.append({
+                'date': data[i]['date'],
+                'adj_close': data[i]['adj_close'],
+                'daily_return': None
+            })
+        else:
+            # Calculate daily return as percentage change
+            prev_price = data[i-1]['adj_close']
+            curr_price = data[i]['adj_close']
+            daily_return = ((curr_price - prev_price) / prev_price) * 100
+            
+            result.append({
+                'date': data[i]['date'],
+                'adj_close': data[i]['adj_close'],
+                'daily_return': daily_return
+            })
+    
+    return result
+
+
+def skip_best_worst_days(data, skip_best_days, skip_worst_days):
+    """
+    Skip the specified number of best and worst performing days.
+    
+    Args:
+        data (list): List of dictionaries with 'date', 'adj_close', and 'daily_return' keys
+        skip_best_days (int): Number of best performing days to skip
+        skip_worst_days (int): Number of worst performing days to skip
+        
+    Returns:
+        list: List with specified days removed
+    """
+    # Filter out days with None daily_return (first day)
+    valid_data = [item for item in data if item['daily_return'] is not None]
+    
+    # Sort by daily return in descending order (best to worst)
+    sorted_data = sorted(valid_data, key=lambda x: x['daily_return'], reverse=True)
+    
+    # Get the best and worst days to skip
+    best_days_to_skip = sorted_data[:skip_best_days]
+    worst_days_to_skip = sorted_data[-skip_worst_days:] if skip_worst_days > 0 else []
+    
+    # Create sets of dates to skip for efficient lookup
+    skip_dates = set()
+    for day in best_days_to_skip + worst_days_to_skip:
+        skip_dates.add(day['date'])
+    
+    # Filter out the days to skip
+    result = [item for item in data if item['date'] not in skip_dates]
+    
+    return result
+
+
+def calculate_accumulated_return(data):
+    """
+    Calculate the accumulated return from the adjusted close prices.
+    
+    Args:
+        data (list): List of dictionaries with 'adj_close' key
+        
+    Returns:
+        float: Accumulated return as a percentage
+    """
+    if len(data) < 2:
+        return 0.0
+    
+    initial_price = data[0]['adj_close']
+    final_price = data[-1]['adj_close']
+    
+    accumulated_return = ((final_price - initial_price) / initial_price) * 100
+    return accumulated_return
+
+
+def main():
+    """Main function to run the analysis."""
+    parser = argparse.ArgumentParser(
+        description="Calculate accumulated return after skipping best and worst performing days",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python time-the-market.py
+  python time-the-market.py --skip-best-day 5 --skip-worst-day 3
+  python time-the-market.py --input-file my_stock_data.csv --skip-best-day 10
+        """
+    )
+    
+    parser.add_argument(
+        '--input-file',
+        default='sp500.csv',
+        help='Input CSV file path (default: sp500.csv)'
+    )
+    
+    parser.add_argument(
+        '--skip-best-day',
+        type=int,
+        default=0,
+        help='Number of best performing days to skip (default: 0)'
+    )
+    
+    parser.add_argument(
+        '--skip-worst-day',
+        type=int,
+        default=0,
+        help='Number of worst performing days to skip (default: 0)'
+    )
+    
+    args = parser.parse_args()
+    
+    try:
+        # Load data
+        print(f"Loading data from {args.input_file}...")
+        data = load_data(args.input_file)
+        print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
+        
+        # Calculate daily returns
+        print("Calculating daily returns...")
+        data_with_returns = calculate_daily_returns(data)
+        
+        # Calculate original accumulated return
+        original_return = calculate_accumulated_return(data)
+        print(f"Original accumulated return: {original_return:.2f}%")
+        
+        # Skip best and worst days
+        if args.skip_best_day > 0 or args.skip_worst_day > 0:
+            print(f"Skipping {args.skip_best_day} best days and {args.skip_worst_day} worst days...")
+            filtered_data = skip_best_worst_days(data_with_returns, args.skip_best_day, args.skip_worst_day)
+            
+            # Calculate filtered accumulated return
+            filtered_return = calculate_accumulated_return(filtered_data)
+            print(f"Filtered accumulated return: {filtered_return:.2f}%")
+            
+            # Show the difference
+            difference = filtered_return - original_return
+            print(f"Difference: {difference:+.2f}%")
+            
+            # Show some statistics
+            print(f"\nStatistics:")
+            print(f"  Original data points: {len(data)}")
+            print(f"  Data points after filtering: {len(filtered_data)}")
+            print(f"  Days removed: {len(data) - len(filtered_data)}")
+            
+            # Show the best and worst days that were skipped
+            if args.skip_best_day > 0 or args.skip_worst_day > 0:
+                # Get valid data for sorting
+                valid_data = [item for item in data_with_returns if item['daily_return'] is not None]
+                sorted_data = sorted(valid_data, key=lambda x: x['daily_return'], reverse=True)
+                
+                if args.skip_best_day > 0:
+                    print(f"\nBest {args.skip_best_day} days skipped:")
+                    best_days = sorted_data[:args.skip_best_day]
+                    for day in best_days:
+                        print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
+                
+                if args.skip_worst_day > 0:
+                    print(f"\nWorst {args.skip_worst_day} days skipped:")
+                    worst_days = sorted_data[-args.skip_worst_day:]
+                    for day in worst_days:
+                        print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
+        else:
+            print("No days skipped (both --skip-best-day and --skip-worst-day are 0)")
+            
+    except Exception as e:
+        print(f"Error: {e}")
+        return 1
+    
+    return 0
+
+
+if __name__ == "__main__":
+    exit(main())

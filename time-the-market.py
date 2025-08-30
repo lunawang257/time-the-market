@@ -673,6 +673,7 @@ Examples:
             print(f"  Original data points: {len(data)}")
             print(f"  Data points after filtering: {len(filtered_data)}")
             print(f"  Days removed: {len(data) - len(filtered_data)}")
+            print(f"  Percentage of days skipped: {((len(data) - len(filtered_data)) / len(data) * 100):.2f}%")
 
             # Show the best and worst days that were skipped
             if args.skip_best_day > 0 or args.skip_worst_day > 0:
@@ -709,6 +710,7 @@ Examples:
             print(f"  Original months: {len(data_with_monthly_returns)}")
             print(f"  Months after filtering: {len(filtered_monthly_data)}")
             print(f"  Months removed: {len(data_with_monthly_returns) - len(filtered_monthly_data)}")
+            print(f"  Percentage of months skipped: {((len(data_with_monthly_returns) - len(filtered_monthly_data)) / len(data_with_monthly_returns) * 100):.2f}%")
 
             # Show the best and worst months that were skipped
             if args.skip_best_month > 0 or args.skip_worst_month > 0:
@@ -745,6 +747,7 @@ Examples:
             print(f"  Original years: {len(data_with_yearly_returns)}")
             print(f"  Years after filtering: {len(filtered_yearly_data)}")
             print(f"  Years removed: {len(data_with_yearly_returns) - len(filtered_yearly_data)}")
+            print(f"  Percentage of years skipped: {((len(data_with_yearly_returns) - len(filtered_yearly_data)) / len(data_with_yearly_returns) * 100):.2f}%")
 
             # Show the best and worst years that were skipped
             if args.skip_best_year > 0 or args.skip_worst_year > 0:

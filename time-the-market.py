@@ -15,10 +15,10 @@ from pathlib import Path
 def load_data(csv_file):
     """
     Load stock data from CSV file.
-    
+
     Args:
         csv_file (str): Path to the CSV file
-        
+
     Returns:
         list: List of dictionaries with 'date' and 'adj_close' keys
     """
@@ -33,15 +33,15 @@ def load_data(csv_file):
                     data.append({'date': date, 'adj_close': adj_close})
                 except (ValueError, KeyError) as e:
                     continue  # Skip invalid rows
-        
+
         if not data:
             raise ValueError("No valid data found in CSV file")
-        
+
         # Sort by date to ensure chronological order
         data.sort(key=lambda x: x['date'])
-        
+
         return data
-        
+
     except FileNotFoundError:
         raise FileNotFoundError(f"CSV file not found: {csv_file}")
     except Exception as e:
@@ -51,15 +51,15 @@ def load_data(csv_file):
 def calculate_daily_returns(data):
     """
     Calculate daily returns (percentage change) from adjusted close prices.
-    
+
     Args:
         data (list): List of dictionaries with 'date' and 'adj_close' keys
-        
+
     Returns:
         list: List of dictionaries with 'date', 'adj_close', and 'daily_return' keys
     """
     result = []
-    
+
     for i in range(len(data)):
         if i == 0:
             # First day has 0% return
@@ -73,94 +73,113 @@ def calculate_daily_returns(data):
             prev_price = data[i-1]['adj_close']
             curr_price = data[i]['adj_close']
             daily_return = ((curr_price - prev_price) / prev_price) * 100
-            
+
             result.append({
                 'date': data[i]['date'],
                 'adj_close': data[i]['adj_close'],
                 'daily_return': daily_return
             })
-    
+
     return result
 
 
 def skip_best_worst_days(data, skip_best_days, skip_worst_days):
     """
     Skip the specified number of best and worst performing days.
-    
+
     Args:
         data (list): List of dictionaries with 'date', 'adj_close', and 'daily_return' keys
         skip_best_days (int): Number of best performing days to skip
         skip_worst_days (int): Number of worst performing days to skip
-        
+
     Returns:
         list: List with specified days removed
     """
     # Sort by daily return in descending order (best to worst)
     sorted_data = sorted(data, key=lambda x: x['daily_return'], reverse=True)
-    
+
     # Get the best and worst days to skip
     best_days_to_skip = sorted_data[:skip_best_days]
     worst_days_to_skip = sorted_data[-skip_worst_days:] if skip_worst_days > 0 else []
-    
+
     # Create sets of dates to skip for efficient lookup
     skip_dates = set()
     for day in best_days_to_skip + worst_days_to_skip:
         skip_dates.add(day['date'])
-    
+
     # Filter out the days to skip
     result = [item for item in data if item['date'] not in skip_dates]
-    
+
     return result
 
 
-def calculate_accumulated_return(data):
+def calculate_annualized_return(data):
     """
-    Calculate the accumulated return from the adjusted close prices.
-    
+    Calculate the annualized return from the adjusted close prices.
+
     Args:
-        data (list): List of dictionaries with 'adj_close' key
-        
+        data (list): List of dictionaries with 'date' and 'adj_close' keys
+
     Returns:
-        float: Accumulated return as a percentage
+        float: Annualized return as a percentage
     """
     if len(data) < 2:
         return 0.0
-    
+
     initial_price = data[0]['adj_close']
     final_price = data[-1]['adj_close']
-    
-    accumulated_return = ((final_price - initial_price) / initial_price) * 100
-    return accumulated_return
+
+    # Calculate the number of years between first and last date
+    start_date = data[0]['date']
+    end_date = data[-1]['date']
+    years = (end_date - start_date).days / 365.25
+
+    if years <= 0:
+        return 0.0
+
+    # Calculate CAGR: (final_price / initial_price)^(1/years) - 1
+    total_return_ratio = final_price / initial_price
+    annualized_return = (total_return_ratio ** (1 / years) - 1) * 100
+
+    return annualized_return
 
 
-def calculate_accumulated_return_from_returns(data_with_returns):
+def calculate_annualized_return_from_returns(data_with_returns):
     """
-    Calculate the accumulated return by compounding daily returns.
-    
+    Calculate the annualized return by compounding daily returns.
+
     Args:
-        data_with_returns (list): List of dictionaries with 'daily_return' key
-        
+        data_with_returns (list): List of dictionaries with 'date' and 'daily_return' keys
+
     Returns:
-        float: Accumulated return as a percentage
+        float: Annualized return as a percentage
     """
     if len(data_with_returns) < 1:
         return 0.0
-    
+
     # Get all daily returns (first day is now 0.0)
     returns = [item['daily_return'] for item in data_with_returns]
-    
+
     # Calculate compounded return: (1 + r1) * (1 + r2) * ... * (1 + rn) - 1
     # Convert percentage returns to decimal
     decimal_returns = [r / 100 for r in returns]
-    
+
     # Calculate cumulative product
     cumulative_return = 1.0
     for r in decimal_returns:
         cumulative_return *= (1 + r)
-    
-    # Convert back to percentage
-    accumulated_return = (cumulative_return - 1) * 100
-    return accumulated_return
+
+    # Calculate the number of years between first and last date
+    start_date = data_with_returns[0]['date']
+    end_date = data_with_returns[-1]['date']
+    years = (end_date - start_date).days / 365.25
+
+    if years <= 0:
+        return 0.0
+
+    # Calculate annualized return: (cumulative_return)^(1/years) - 1
+    annualized_return = (cumulative_return ** (1 / years) - 1) * 100
+    return annualized_return
 
 
 def main():
@@ -175,73 +194,73 @@ Examples:
   python time-the-market.py --input-file my_stock_data.csv --skip-best-day 10
         """
     )
-    
+
     parser.add_argument(
         '--input-file',
-        default='sp500.csv',
-        help='Input CSV file path (default: sp500.csv)'
+        default='sp500-no-dividend.csv',
+        help='Input CSV file path (default: sp500-no-dividend.csv)'
     )
-    
+
     parser.add_argument(
         '--skip-best-day',
         type=int,
         default=0,
         help='Number of best performing days to skip (default: 0)'
     )
-    
+
     parser.add_argument(
         '--skip-worst-day',
         type=int,
         default=0,
         help='Number of worst performing days to skip (default: 0)'
     )
-    
+
     args = parser.parse_args()
-    
+
     try:
         # Load data
         print(f"Loading data from {args.input_file}...")
         data = load_data(args.input_file)
         print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
-        
+
         # Calculate daily returns
         print("Calculating daily returns...")
         data_with_returns = calculate_daily_returns(data)
-        
-        # Calculate original accumulated return
-        original_return = calculate_accumulated_return(data)
-        print(f"Original accumulated return: {original_return:.2f}%")
-        
+
+        # Calculate original annualized return
+        original_return = calculate_annualized_return(data)
+        print(f"Original annualized return: {original_return:.2f}%")
+
         # Skip best and worst days
         if args.skip_best_day > 0 or args.skip_worst_day > 0:
             print(f"Skipping {args.skip_best_day} best days and {args.skip_worst_day} worst days...")
             filtered_data = skip_best_worst_days(data_with_returns, args.skip_best_day, args.skip_worst_day)
-            
-            # Calculate accumulated return from the filtered data (after removing best/worst days)
-            filtered_return = calculate_accumulated_return_from_returns(filtered_data)
-            print(f"Accumulated return after skipping best/worst days: {filtered_return:.2f}%")
-            
+
+            # Calculate annualized return from the filtered data (after removing best/worst days)
+            filtered_return = calculate_annualized_return_from_returns(filtered_data)
+            print(f"Annualized return after skipping best/worst days: {filtered_return:.2f}%")
+
             # Show the difference
             difference = filtered_return - original_return
             print(f"Difference: {difference:+.2f}%")
-            
+
             # Show some statistics
             print(f"\nStatistics:")
             print(f"  Original data points: {len(data)}")
             print(f"  Data points after filtering: {len(filtered_data)}")
             print(f"  Days removed: {len(data) - len(filtered_data)}")
-            
+
             # Show the best and worst days that were skipped
             if args.skip_best_day > 0 or args.skip_worst_day > 0:
                 # Sort all data by daily return (first day is 0.0)
                 sorted_data = sorted(data_with_returns, key=lambda x: x['daily_return'], reverse=True)
-                
+
                 if args.skip_best_day > 0:
                     print(f"\nBest {args.skip_best_day} days skipped:")
                     best_days = sorted_data[:args.skip_best_day]
                     for day in best_days:
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
-                
+
                 if args.skip_worst_day > 0:
                     print(f"\nWorst {args.skip_worst_day} days skipped:")
                     worst_days = sorted_data[-args.skip_worst_day:]
@@ -249,11 +268,11 @@ Examples:
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
         else:
             print("No days skipped (both --skip-best-day and --skip-worst-day are 0)")
-            
+
     except Exception as e:
         print(f"Error: {e}")
         return 1
-    
+
     return 0
 
 

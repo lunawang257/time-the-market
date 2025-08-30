@@ -136,6 +136,39 @@ def calculate_accumulated_return(data):
     return accumulated_return
 
 
+def calculate_accumulated_return_from_returns(data_with_returns):
+    """
+    Calculate the accumulated return by compounding daily returns.
+    
+    Args:
+        data_with_returns (list): List of dictionaries with 'daily_return' key
+        
+    Returns:
+        float: Accumulated return as a percentage
+    """
+    if len(data_with_returns) < 2:
+        return 0.0
+    
+    # Filter out None returns (first day)
+    valid_returns = [item['daily_return'] for item in data_with_returns if item['daily_return'] is not None]
+    
+    if not valid_returns:
+        return 0.0
+    
+    # Calculate compounded return: (1 + r1) * (1 + r2) * ... * (1 + rn) - 1
+    # Convert percentage returns to decimal
+    decimal_returns = [r / 100 for r in valid_returns]
+    
+    # Calculate cumulative product
+    cumulative_return = 1.0
+    for r in decimal_returns:
+        cumulative_return *= (1 + r)
+    
+    # Convert back to percentage
+    accumulated_return = (cumulative_return - 1) * 100
+    return accumulated_return
+
+
 def main():
     """Main function to run the analysis."""
     parser = argparse.ArgumentParser(
@@ -190,9 +223,9 @@ Examples:
             print(f"Skipping {args.skip_best_day} best days and {args.skip_worst_day} worst days...")
             filtered_data = skip_best_worst_days(data_with_returns, args.skip_best_day, args.skip_worst_day)
             
-            # Calculate filtered accumulated return
-            filtered_return = calculate_accumulated_return(filtered_data)
-            print(f"Filtered accumulated return: {filtered_return:.2f}%")
+            # Calculate accumulated return from the filtered data (after removing best/worst days)
+            filtered_return = calculate_accumulated_return_from_returns(filtered_data)
+            print(f"Accumulated return after skipping best/worst days: {filtered_return:.2f}%")
             
             # Show the difference
             difference = filtered_return - original_return

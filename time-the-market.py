@@ -680,6 +680,12 @@ Examples:
     )
 
     parser.add_argument(
+        '--output-file-with-dividend',
+        default='',
+        help='Output CSV file to save price data with dividends applied (optional)'
+    )
+
+    parser.add_argument(
         '-bd', '--skip-best-day',
         type=int,
         default=0,
@@ -748,6 +754,18 @@ Examples:
             adjusted_final_price = data[-1]['adj_close']
             print(f"Final price after dividend adjustment: ${adjusted_final_price:.2f}")
             print(f"Total dividend impact: ${adjusted_final_price - original_final_price:.2f}")
+
+            # Save dividend-adjusted data to CSV if output file is specified
+            if args.output_file_with_dividend:
+                try:
+                    with open(args.output_file_with_dividend, 'w', newline='') as csvfile:
+                        writer = csv.writer(csvfile)
+                        writer.writerow(['Date', 'Adj Close'])
+                        for row in data:
+                            writer.writerow([row['date'].strftime('%Y-%m-%d'), f"{row['adj_close']:.2f}"])
+                    print(f"Dividend-adjusted data saved to {args.output_file_with_dividend}")
+                except Exception as e:
+                    print(f"Error saving dividend-adjusted data: {e}")
 
         except FileNotFoundError:
             print(f"Dividend file {args.dividend_file} not found, proceeding without dividends")

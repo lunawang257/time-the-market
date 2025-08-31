@@ -788,6 +788,20 @@ Examples:
         help='Percentage of worst performing years to skip (e.g., 5.0 for 5%%) (default: 0.0)'
     )
 
+    parser.add_argument(
+        '--start-year',
+        type=int,
+        default=None,
+        help='Start year for analysis (ignore all data before this year) (default: None)'
+    )
+
+    parser.add_argument(
+        '--end-year',
+        type=int,
+        default=None,
+        help='End year for analysis (ignore all data after this year) (default: None)'
+    )
+
     args = parser.parse_args()
 
     # Validate argument combinations
@@ -852,6 +866,20 @@ Examples:
                     print(f"Error loading dividends: {e}, proceeding without dividends. Please provide a valid dividend file.")
             else:
                 print("No dividend file specified, proceeding without dividends")
+
+        # Filter data by start and end year if specified
+        original_data_length = len(data)
+        if args.start_year is not None:
+            data = [row for row in data if row['date'].year >= args.start_year]
+        if args.end_year is not None:
+            data = [row for row in data if row['date'].year <= args.end_year]
+
+        if args.start_year is not None or args.end_year is not None:
+            filtered_data_length = len(data)
+            start_year_str = f"start year: {args.start_year}" if args.start_year is not None else "no start year"
+            end_year_str = f"end year: {args.end_year}" if args.end_year is not None else "no end year"
+            print(f"Filtered data from {original_data_length} to {filtered_data_length} records ({start_year_str}, {end_year_str})")
+            print(f"Data range: {data[0]['date'].date()} to {data[-1]['date'].date()}")
 
         # Calculate daily returns
         print("Calculating daily returns...")

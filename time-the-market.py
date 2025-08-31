@@ -663,25 +663,31 @@ def main():
 Examples:
   python time-the-market.py
   python time-the-market.py --skip-best-day 5 --skip-worst-day 3
-  python time-the-market.py --input-file my_stock_data.csv --skip-best-day 10
+  python time-the-market.py --input-file-with-dividends my_stock_data.csv --skip-best-day 10
         """
     )
 
     parser.add_argument(
-        '--input-file',
-        default='sp500-no-dividend.csv',
-        help='Input CSV file path (default: sp500-no-dividend.csv)'
+        '--input-file-no-dividends',
+        default=None,
+        help='Input CSV file path (default: None)'
     )
 
     parser.add_argument(
         '--dividend-file',
-        default='sp500-dividends.csv',
-        help='Dividend CSV file path (default: sp500-dividends.csv)'
+        default=None,
+        help='Dividend CSV file path (default: None)'
     )
 
     parser.add_argument(
-        '--output-file-with-dividend',
-        default='',
+        '--input-file-with-dividends',
+        default=None,
+        help='Input CSV file path with dividends already applied (default: None)'
+    )
+
+    parser.add_argument(
+        '--output-file-with-dividends',
+        default=None,
         help='Output CSV file to save price data with dividends applied (optional)'
     )
 
@@ -729,48 +735,68 @@ Examples:
 
     args = parser.parse_args()
 
+    # Validate argument combinations
+    if args.input_file_with_dividends and (args.input_file_no_dividends is not None or args.dividend_file is not None):
+        print("Error: When --input-file-with-dividends is specified, --input-file-no-dividends and --dividend-file must not be provided")
+        return 1
+
+    if args.input_file_with_dividends is None and args.input_file_no_dividends is None:
+        print("Error: Either --input-file-with-dividends or --input-file-no-dividends must be specified")
+        return 1
+
     try:
-        # Load data
-        print(f"Loading data from {args.input_file}...")
-        data = load_data(args.input_file)
-        print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
+        # Load data based on input mode
+        if args.input_file_with_dividends:
+            # Load data from file that already has dividends applied
+            print(f"Loading data with dividends from {args.input_file_with_dividends}...")
+            data = load_data(args.input_file_with_dividends)
+            print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
+            print(f"Data already includes dividends (final price: ${data[-1]['adj_close']:.2f})")
+        else:
+            # Load data from separate input and dividend files
+            print(f"Loading data from {args.input_file_no_dividends}...")
+            data = load_data(args.input_file_no_dividends)
+            print(f"Loaded {len(data)} data points from {data[0]['date'].date()} to {data[-1]['date'].date()}")
 
-        # Load and apply dividends if dividend file exists
-        try:
-            print(f"Loading dividend data from {args.dividend_file}...")
-            dividend_data = load_dividend_data(args.dividend_file)
-            print(f"Loaded {len(dividend_data)} dividend records")
-
-            # Store original final price before dividend adjustment
-            original_final_price = data[-1]['adj_close']
-            print(f"Final price before dividend adjustment: ${original_final_price:.2f}")
-
-            # Apply dividends to prices
-            print("Applying dividends to prices...")
-            data = apply_dividends_to_prices(data, dividend_data)
-            print("Dividends applied successfully")
-
-            # Show final price after dividend adjustment
-            adjusted_final_price = data[-1]['adj_close']
-            print(f"Final price after dividend adjustment: ${adjusted_final_price:.2f}")
-            print(f"Total dividend impact: ${adjusted_final_price - original_final_price:.2f}")
-
-            # Save dividend-adjusted data to CSV if output file is specified
-            if args.output_file_with_dividend:
+            # Load and apply dividends if dividend file exists
+            if args.dividend_file:
                 try:
-                    with open(args.output_file_with_dividend, 'w', newline='') as csvfile:
-                        writer = csv.writer(csvfile)
-                        writer.writerow(['Date', 'Adj Close'])
-                        for row in data:
-                            writer.writerow([row['date'].strftime('%Y-%m-%d'), f"{row['adj_close']:.2f}"])
-                    print(f"Dividend-adjusted data saved to {args.output_file_with_dividend}")
-                except Exception as e:
-                    print(f"Error saving dividend-adjusted data: {e}")
+                    print(f"Loading dividend data from {args.dividend_file}...")
+                    dividend_data = load_dividend_data(args.dividend_file)
+                    print(f"Loaded {len(dividend_data)} dividend records")
 
-        except FileNotFoundError:
-            print(f"Dividend file {args.dividend_file} not found, proceeding without dividends")
-        except Exception as e:
-            print(f"Error loading dividends: {e}, proceeding without dividends")
+                    # Store original final price before dividend adjustment
+                    original_final_price = data[-1]['adj_close']
+                    print(f"Final price before dividend adjustment: ${original_final_price:.2f}")
+
+                    # Apply dividends to prices
+                    print("Applying dividends to prices...")
+                    data = apply_dividends_to_prices(data, dividend_data)
+                    print("Dividends applied successfully")
+
+                    # Show final price after dividend adjustment
+                    adjusted_final_price = data[-1]['adj_close']
+                    print(f"Final price after dividend adjustment: ${adjusted_final_price:.2f}")
+                    print(f"Total dividend impact: ${adjusted_final_price - original_final_price:.2f}")
+
+                    # Save dividend-adjusted data to CSV if output file is specified
+                    if args.output_file_with_dividends:
+                        try:
+                            with open(args.output_file_with_dividends, 'w', newline='') as csvfile:
+                                writer = csv.writer(csvfile)
+                                writer.writerow(['Date', 'Adj Close'])
+                                for row in data:
+                                    writer.writerow([row['date'].strftime('%Y-%m-%d'), f"{row['adj_close']:.2f}"])
+                            print(f"Dividend-adjusted data saved to {args.output_file_with_dividends}")
+                        except Exception as e:
+                            print(f"Error saving dividend-adjusted data: {e}")
+
+                except FileNotFoundError:
+                    print(f"Dividend file {args.dividend_file} not found, proceeding without dividends. Please provide a dividend file.")
+                except Exception as e:
+                    print(f"Error loading dividends: {e}, proceeding without dividends. Please provide a valid dividend file.")
+            else:
+                print("No dividend file specified, proceeding without dividends")
 
         # Calculate daily returns
         print("Calculating daily returns...")

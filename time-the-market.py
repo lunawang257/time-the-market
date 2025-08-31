@@ -733,6 +733,48 @@ Examples:
         help='Number of worst performing years to skip (default: 0)'
     )
 
+    parser.add_argument(
+        '-bdp', '--skip-best-day-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of best performing days to skip (e.g., 0.1 for 0.1%%) (default: 0.0)'
+    )
+
+    parser.add_argument(
+        '-wdp', '--skip-worst-day-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of worst performing days to skip (e.g., 0.1 for 0.1%%) (default: 0.0)'
+    )
+
+    parser.add_argument(
+        '-bmp', '--skip-best-month-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of best performing months to skip (e.g., 3.0 for 3%%) (default: 0.0)'
+    )
+
+    parser.add_argument(
+        '-wmp', '--skip-worst-month-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of worst performing months to skip (e.g., 3.0 for 3%%) (default: 0.0)'
+    )
+
+    parser.add_argument(
+        '-byp', '--skip-best-year-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of best performing years to skip (e.g., 5.0 for 5%%) (default: 0.0)'
+    )
+
+    parser.add_argument(
+        '-wyp', '--skip-worst-year-percent',
+        type=float,
+        default=0.0,
+        help='Percentage of worst performing years to skip (e.g., 5.0 for 5%%) (default: 0.0)'
+    )
+
     args = parser.parse_args()
 
     # Validate argument combinations
@@ -810,6 +852,41 @@ Examples:
         print("Calculating yearly returns...")
         data_with_yearly_returns = calculate_yearly_returns(data)
 
+        # Calculate number of periods to skip based on percentages
+        total_days = len(data_with_returns)
+        total_months = len(data_with_monthly_returns)
+        total_years = len(data_with_yearly_returns)
+
+        # Calculate actual numbers to skip from percentages
+        skip_best_days = args.skip_best_day + int(round(args.skip_best_day_percent * total_days / 100))
+        skip_worst_days = args.skip_worst_day + int(round(args.skip_worst_day_percent * total_days / 100))
+        skip_best_months = args.skip_best_month + int(round(args.skip_best_month_percent * total_months / 100))
+        skip_worst_months = args.skip_worst_month + int(round(args.skip_worst_month_percent * total_months / 100))
+        skip_best_years = args.skip_best_year + int(round(args.skip_best_year_percent * total_years / 100))
+        skip_worst_years = args.skip_worst_year + int(round(args.skip_worst_year_percent * total_years / 100))
+
+        # Print percentage-based calculations if any are used
+        if args.skip_best_day_percent > 0 or args.skip_worst_day_percent > 0:
+            print(f"Percentage-based day calculations:")
+            if args.skip_best_day_percent > 0:
+                print(f"  Best days: {args.skip_best_day} (fixed) + {int(round(args.skip_best_day_percent * total_days / 100))} ({args.skip_best_day_percent}% of {total_days} days) = {skip_best_days}")
+            if args.skip_worst_day_percent > 0:
+                print(f"  Worst days: {args.skip_worst_day} (fixed) + {int(round(args.skip_worst_day_percent * total_days / 100))} ({args.skip_worst_day_percent}% of {total_days} days) = {skip_worst_days}")
+
+        if args.skip_best_month_percent > 0 or args.skip_worst_month_percent > 0:
+            print(f"Percentage-based month calculations:")
+            if args.skip_best_month_percent > 0:
+                print(f"  Best months: {args.skip_best_month} (fixed) + {int(round(args.skip_best_month_percent * total_months / 100))} ({args.skip_best_month_percent}% of {total_months} months) = {skip_best_months}")
+            if args.skip_worst_month_percent > 0:
+                print(f"  Worst months: {args.skip_worst_month} (fixed) + {int(round(args.skip_worst_month_percent * total_months / 100))} ({args.skip_worst_month_percent}% of {total_months} months) = {skip_worst_months}")
+
+        if args.skip_best_year_percent > 0 or args.skip_worst_year_percent > 0:
+            print(f"Percentage-based year calculations:")
+            if args.skip_best_year_percent > 0:
+                print(f"  Best years: {args.skip_best_year} (fixed) + {int(round(args.skip_best_year_percent * total_years / 100))} ({args.skip_best_year_percent}% of {total_years} years) = {skip_best_years}")
+            if args.skip_worst_year_percent > 0:
+                print(f"  Worst years: {args.skip_worst_year} (fixed) + {int(round(args.skip_worst_year_percent * total_years / 100))} ({args.skip_worst_year_percent}% of {total_years} years) = {skip_worst_years}")
+
         # Calculate original returns
         original_annualized_return = calculate_annualized_return(data)
         original_accumulated_return = calculate_accumulated_return(data)
@@ -817,11 +894,11 @@ Examples:
         print(f"Original accumulated return: {original_accumulated_return/100:.1f}x")
 
         # Skip best and worst days
-        if args.skip_best_day > 0 or args.skip_worst_day > 0:
-            print(f"Skipping {args.skip_best_day} best days and {args.skip_worst_day} worst days...")
-            filtered_data = skip_best_worst_days(data_with_returns, args.skip_best_day, args.skip_worst_day)
+        if skip_best_days > 0 or skip_worst_days > 0:
+            print(f"Skipping {skip_best_days} best days and {skip_worst_days} worst days...")
+            filtered_data = skip_best_worst_days(data_with_returns, skip_best_days, skip_worst_days)
 
-                                    # Calculate returns from the filtered data (after removing best/worst days)
+            # Calculate returns from the filtered data (after removing best/worst days)
             filtered_annualized_return = calculate_annualized_return_from_returns(filtered_data)
             filtered_accumulated_return = calculate_accumulated_return_from_returns(filtered_data)
             print(f"Annualized return after skipping best/worst days: {filtered_annualized_return:.2f}%")
@@ -841,32 +918,32 @@ Examples:
             print(f"  Percentage of days skipped: {((len(data) - len(filtered_data)) / len(data) * 100):.2f}%")
 
             # Show the best and worst days that were skipped
-            if args.skip_best_day > 0 or args.skip_worst_day > 0:
+            if skip_best_days > 0 or skip_worst_days > 0:
                 # Sort all data by daily return (first day is 0.0)
                 sorted_data = sorted(data_with_returns, key=lambda x: x['daily_return'], reverse=True)
 
-                if args.skip_best_day > 0:
-                    print(f"\nBest {args.skip_best_day} days skipped:")
-                    best_days = sorted_data[:args.skip_best_day]
+                if skip_best_days > 0:
+                    print(f"\nBest {skip_best_days} days skipped:")
+                    best_days = sorted_data[:skip_best_days]
                     for day in best_days[:10]:  # Only show first 10
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
                     if len(best_days) > 10:
                         print(f"  ... and {len(best_days) - 10} more days")
 
-                if args.skip_worst_day > 0:
-                    print(f"\nWorst {args.skip_worst_day} days skipped:")
-                    worst_days = sorted_data[-args.skip_worst_day:]
+                if skip_worst_days > 0:
+                    print(f"\nWorst {skip_worst_days} days skipped:")
+                    worst_days = sorted_data[-skip_worst_days:]
                     for day in worst_days[:10]:  # Only show first 10
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
                     if len(worst_days) > 10:
                         print(f"  ... and {len(worst_days) - 10} more days")
 
-        # Skip best and worst months
-        if args.skip_best_month > 0 or args.skip_worst_month > 0:
-            print(f"\nSkipping {args.skip_best_month} best months and {args.skip_worst_month} worst months...")
-            filtered_monthly_data = skip_best_worst_months(data_with_monthly_returns, args.skip_best_month, args.skip_worst_month)
+                # Skip best and worst months
+        if skip_best_months > 0 or skip_worst_months > 0:
+            print(f"\nSkipping {skip_best_months} best months and {skip_worst_months} worst months...")
+            filtered_monthly_data = skip_best_worst_months(data_with_monthly_returns, skip_best_months, skip_worst_months)
 
-                                    # Calculate returns from the filtered monthly data (after removing best/worst months)
+            # Calculate returns from the filtered monthly data (after removing best/worst months)
             filtered_monthly_annualized_return = calculate_annualized_return_from_monthly_returns(filtered_monthly_data)
             filtered_monthly_accumulated_return = calculate_accumulated_return_from_monthly_returns(filtered_monthly_data)
             print(f"Annualized return after skipping best/worst months: {filtered_monthly_annualized_return:.2f}%")
@@ -886,32 +963,32 @@ Examples:
             print(f"  Percentage of months skipped: {((len(data_with_monthly_returns) - len(filtered_monthly_data)) / len(data_with_monthly_returns) * 100):.2f}%")
 
             # Show the best and worst months that were skipped
-            if args.skip_best_month > 0 or args.skip_worst_month > 0:
+            if skip_best_months > 0 or skip_worst_months > 0:
                 # Sort all monthly data by monthly return (first month is 0.0)
                 sorted_monthly_data = sorted(data_with_monthly_returns, key=lambda x: x['monthly_return'], reverse=True)
 
-                if args.skip_best_month > 0:
-                    print(f"\nBest {args.skip_best_month} months skipped:")
-                    best_months = sorted_monthly_data[:args.skip_best_month]
+                if skip_best_months > 0:
+                    print(f"\nBest {skip_best_months} months skipped:")
+                    best_months = sorted_monthly_data[:skip_best_months]
                     for month in best_months[:10]:  # Only show first 10
                         print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
                     if len(best_months) > 10:
                         print(f"  ... and {len(best_months) - 10} more months")
 
-                if args.skip_worst_month > 0:
-                    print(f"\nWorst {args.skip_worst_month} months skipped:")
-                    worst_months = sorted_monthly_data[-args.skip_worst_month:]
+                if skip_worst_months > 0:
+                    print(f"\nWorst {skip_worst_months} months skipped:")
+                    worst_months = sorted_monthly_data[-skip_worst_months:]
                     for month in worst_months[:10]:  # Only show first 10
                         print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
                     if len(worst_months) > 10:
                         print(f"  ... and {len(worst_months) - 10} more months")
 
         # Skip best and worst years
-        if args.skip_best_year > 0 or args.skip_worst_year > 0:
-            print(f"\nSkipping {args.skip_best_year} best years and {args.skip_worst_year} worst years...")
-            filtered_yearly_data = skip_best_worst_years(data_with_yearly_returns, args.skip_best_year, args.skip_worst_year)
+        if skip_best_years > 0 or skip_worst_years > 0:
+            print(f"\nSkipping {skip_best_years} best years and {skip_worst_years} worst years...")
+            filtered_yearly_data = skip_best_worst_years(data_with_yearly_returns, skip_best_years, skip_worst_years)
 
-                        # Calculate returns from the filtered yearly data (after removing best/worst years)
+            # Calculate returns from the filtered yearly data (after removing best/worst years)
             filtered_yearly_annualized_return = calculate_annualized_return_from_yearly_returns(filtered_yearly_data)
             filtered_yearly_accumulated_return = calculate_accumulated_return_from_yearly_returns(filtered_yearly_data)
             print(f"Annualized return after skipping best/worst years: {filtered_yearly_annualized_return:.2f}%")
@@ -932,27 +1009,27 @@ Examples:
             print(f"  Percentage of years skipped: {((len(data_with_yearly_returns) - len(filtered_yearly_data)) / len(data_with_yearly_returns) * 100):.2f}%")
 
             # Show the best and worst years that were skipped
-            if args.skip_best_year > 0 or args.skip_worst_year > 0:
+            if skip_best_years > 0 or skip_worst_years > 0:
                 # Sort all yearly data by yearly return (first year is 0.0)
                 sorted_yearly_data = sorted(data_with_yearly_returns, key=lambda x: x['yearly_return'], reverse=True)
 
-                if args.skip_best_year > 0:
-                    print(f"\nBest {args.skip_best_year} years skipped:")
-                    best_years = sorted_yearly_data[:args.skip_best_year]
+                if skip_best_years > 0:
+                    print(f"\nBest {skip_best_years} years skipped:")
+                    best_years = sorted_yearly_data[:skip_best_years]
                     for year in best_years[:10]:  # Only show first 10
                         print(f"  {year['date'].year}: {year['yearly_return']:.2f}%")
                     if len(best_years) > 10:
                         print(f"  ... and {len(best_years) - 10} more years")
 
-                if args.skip_worst_year > 0:
-                    print(f"\nWorst {args.skip_worst_year} years skipped:")
-                    worst_years = sorted_yearly_data[-args.skip_worst_year:]
+                if skip_worst_years > 0:
+                    print(f"\nWorst {skip_worst_years} years skipped:")
+                    worst_years = sorted_yearly_data[-skip_worst_years:]
                     for year in worst_years[:10]:  # Only show first 10
                         print(f"  {year['date'].year}: {year['yearly_return']:.2f}%")
                     if len(worst_years) > 10:
                         print(f"  ... and {len(worst_years) - 10} more years")
 
-        if args.skip_best_day == 0 and args.skip_worst_day == 0 and args.skip_best_month == 0 and args.skip_worst_month == 0 and args.skip_best_year == 0 and args.skip_worst_year == 0:
+        if skip_best_days == 0 and skip_worst_days == 0 and skip_best_months == 0 and skip_worst_months == 0 and skip_best_years == 0 and skip_worst_years == 0:
             print("No days, months, or years skipped (all skip parameters are 0)")
 
     except Exception as e:

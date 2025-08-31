@@ -10,6 +10,19 @@ import argparse
 import csv
 from datetime import datetime
 from pathlib import Path
+import sys
+
+# ANSI color codes for terminal output
+class Colors:
+    GREEN = '\033[92m'     # Bright Green
+    ORANGE = '\033[93m'    # Bright Yellow/Orange
+    RESET = '\033[0m'
+
+def colored_text(text, color):
+    """Return colored text if output is to terminal, otherwise plain text"""
+    if sys.stdout.isatty():
+        return f"{color}{text}{Colors.RESET}"
+    return text
 
 
 def load_data(csv_file):
@@ -890,8 +903,8 @@ Examples:
         # Calculate original returns
         original_annualized_return = calculate_annualized_return(data)
         original_accumulated_return = calculate_accumulated_return(data)
-        print(f"Original annualized return: {original_annualized_return:.2f}%")
-        print(f"Original accumulated return: {original_accumulated_return/100:.1f}x")
+        print(f"Original annualized return: {colored_text(f'{original_annualized_return:.2f}%', Colors.GREEN)}")
+        print(f"Original accumulated return: {colored_text(f'{original_accumulated_return/100:.1f}x', Colors.ORANGE)}")
 
         # Skip best and worst days
         if skip_best_days > 0 or skip_worst_days > 0:
@@ -901,13 +914,13 @@ Examples:
             # Calculate returns from the filtered data (after removing best/worst days)
             filtered_annualized_return = calculate_annualized_return_from_returns(filtered_data)
             filtered_accumulated_return = calculate_accumulated_return_from_returns(filtered_data)
-            print(f"Annualized return after skipping best/worst days: {filtered_annualized_return:.2f}%")
+            print(f"Annualized return after skipping best/worst days: {colored_text(f'{filtered_annualized_return:.2f}%', Colors.GREEN)}")
 
             # Show the differences
             annualized_difference = filtered_annualized_return - original_annualized_return
             accumulated_difference = filtered_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {annualized_difference:+.2f}%")
-            print(f"Accumulated return after skipping best/worst days: {filtered_accumulated_return/100:.1f}x")
+            print(f"Accumulated return after skipping best/worst days: {colored_text(f'{filtered_accumulated_return/100:.1f}x', Colors.ORANGE)}")
             print(f"Accumulated return difference: {accumulated_difference/100:+.1f}x")
 
             # Show some statistics
@@ -946,13 +959,13 @@ Examples:
             # Calculate returns from the filtered monthly data (after removing best/worst months)
             filtered_monthly_annualized_return = calculate_annualized_return_from_monthly_returns(filtered_monthly_data)
             filtered_monthly_accumulated_return = calculate_accumulated_return_from_monthly_returns(filtered_monthly_data)
-            print(f"Annualized return after skipping best/worst months: {filtered_monthly_annualized_return:.2f}%")
+            print(f"Annualized return after skipping best/worst months: {colored_text(f'{filtered_monthly_annualized_return:.2f}%', Colors.GREEN)}")
 
             # Show the differences
             monthly_annualized_difference = filtered_monthly_annualized_return - original_annualized_return
             monthly_accumulated_difference = filtered_monthly_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {monthly_annualized_difference:+.2f}%")
-            print(f"Accumulated return after skipping best/worst months: {filtered_monthly_accumulated_return/100:.1f}x")
+            print(f"Accumulated return after skipping best/worst months: {colored_text(f'{filtered_monthly_accumulated_return/100:.1f}x', Colors.ORANGE)}")
             print(f"Accumulated return difference: {monthly_accumulated_difference/100:+.1f}x")
 
             # Show some statistics
@@ -991,14 +1004,14 @@ Examples:
             # Calculate returns from the filtered yearly data (after removing best/worst years)
             filtered_yearly_annualized_return = calculate_annualized_return_from_yearly_returns(filtered_yearly_data)
             filtered_yearly_accumulated_return = calculate_accumulated_return_from_yearly_returns(filtered_yearly_data)
-            print(f"Annualized return after skipping best/worst years: {filtered_yearly_annualized_return:.2f}%")
+            print(f"Annualized return after skipping best/worst years: {colored_text(f'{filtered_yearly_annualized_return:.2f}%', Colors.GREEN)}")
 
             # Show the differences
             yearly_annualized_difference = filtered_yearly_annualized_return - original_annualized_return
             yearly_accumulated_difference = filtered_yearly_accumulated_return - original_accumulated_return
             print(f"Annualized return difference: {yearly_annualized_difference:+.2f}%")
 
-            print(f"Accumulated return after skipping best/worst years: {filtered_yearly_accumulated_return/100:.1f}x")
+            print(f"Accumulated return after skipping best/worst years: {colored_text(f'{filtered_yearly_accumulated_return/100:.1f}x', Colors.ORANGE)}")
             print(f"Accumulated return difference: {yearly_accumulated_difference/100:+.0f}x")
 
             # Show some statistics

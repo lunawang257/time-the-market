@@ -848,14 +848,18 @@ Examples:
                 if args.skip_best_day > 0:
                     print(f"\nBest {args.skip_best_day} days skipped:")
                     best_days = sorted_data[:args.skip_best_day]
-                    for day in best_days:
+                    for day in best_days[:10]:  # Only show first 10
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
+                    if len(best_days) > 10:
+                        print(f"  ... and {len(best_days) - 10} more days")
 
                 if args.skip_worst_day > 0:
                     print(f"\nWorst {args.skip_worst_day} days skipped:")
                     worst_days = sorted_data[-args.skip_worst_day:]
-                    for day in worst_days:
+                    for day in worst_days[:10]:  # Only show first 10
                         print(f"  {day['date'].date()}: {day['daily_return']:.2f}%")
+                    if len(worst_days) > 10:
+                        print(f"  ... and {len(worst_days) - 10} more days")
 
         # Skip best and worst months
         if args.skip_best_month > 0 or args.skip_worst_month > 0:
@@ -889,14 +893,18 @@ Examples:
                 if args.skip_best_month > 0:
                     print(f"\nBest {args.skip_best_month} months skipped:")
                     best_months = sorted_monthly_data[:args.skip_best_month]
-                    for month in best_months:
+                    for month in best_months[:10]:  # Only show first 10
                         print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
+                    if len(best_months) > 10:
+                        print(f"  ... and {len(best_months) - 10} more months")
 
                 if args.skip_worst_month > 0:
                     print(f"\nWorst {args.skip_worst_month} months skipped:")
                     worst_months = sorted_monthly_data[-args.skip_worst_month:]
-                    for month in worst_months:
-                                                print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
+                    for month in worst_months[:10]:  # Only show first 10
+                        print(f"  {month['date'].strftime('%Y-%m')}: {month['monthly_return']:.2f}%")
+                    if len(worst_months) > 10:
+                        print(f"  ... and {len(worst_months) - 10} more months")
 
         # Skip best and worst years
         if args.skip_best_year > 0 or args.skip_worst_year > 0:
@@ -931,14 +939,18 @@ Examples:
                 if args.skip_best_year > 0:
                     print(f"\nBest {args.skip_best_year} years skipped:")
                     best_years = sorted_yearly_data[:args.skip_best_year]
-                    for year in best_years:
+                    for year in best_years[:10]:  # Only show first 10
                         print(f"  {year['date'].year}: {year['yearly_return']:.2f}%")
+                    if len(best_years) > 10:
+                        print(f"  ... and {len(best_years) - 10} more years")
 
                 if args.skip_worst_year > 0:
                     print(f"\nWorst {args.skip_worst_year} years skipped:")
                     worst_years = sorted_yearly_data[-args.skip_worst_year:]
-                    for year in worst_years:
+                    for year in worst_years[:10]:  # Only show first 10
                         print(f"  {year['date'].year}: {year['yearly_return']:.2f}%")
+                    if len(worst_years) > 10:
+                        print(f"  ... and {len(worst_years) - 10} more years")
 
         if args.skip_best_day == 0 and args.skip_worst_day == 0 and args.skip_best_month == 0 and args.skip_worst_month == 0 and args.skip_best_year == 0 and args.skip_worst_year == 0:
             print("No days, months, or years skipped (all skip parameters are 0)")

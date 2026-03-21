@@ -27,9 +27,23 @@ def colored_text(text, color):
     return text
 
 
+def _csv_column(fieldnames, name_lower):
+    """Return the actual header name whose stripped lower form equals name_lower."""
+    for f in fieldnames or []:
+        if f is not None and f.strip().lower() == name_lower:
+            return f
+    return None
+
+
 def load_data(csv_file):
     """
     Load stock data from CSV file.
+
+    Supports:
+    - Yahoo-style: Date, Adj Close (and other OHLCV columns)
+    - Simple series: date, price
+
+    Column matching is case-insensitive. If both Adj Close and price exist, Adj Close is used.
 
     Args:
         csv_file (str): Path to the CSV file
@@ -41,12 +55,31 @@ def load_data(csv_file):
         data = []
         with open(csv_file, 'r') as file:
             reader = csv.DictReader(file)
+            fieldnames = reader.fieldnames or []
+            date_col = _csv_column(fieldnames, 'date')
+            adj_col = _csv_column(fieldnames, 'adj close')
+            price_col = _csv_column(fieldnames, 'price')
+            if adj_col:
+                value_col = adj_col
+            elif price_col:
+                value_col = price_col
+            else:
+                raise ValueError(
+                    "CSV must include a date column and either Adj Close or price"
+                )
+            if not date_col:
+                raise ValueError("CSV must include a date column")
+
             for row in reader:
                 try:
-                    date = datetime.strptime(row['Date'], '%Y-%m-%d')
-                    adj_close = float(row['Adj Close'])
-                    data.append({'date': date, 'adj_close': adj_close})
-                except (ValueError, KeyError) as e:
+                    raw_date = row.get(date_col)
+                    raw_val = row.get(value_col)
+                    if raw_date is None or raw_val is None or raw_date.strip() == '':
+                        continue
+                    d = datetime.strptime(raw_date.strip(), '%Y-%m-%d')
+                    adj_close = float(raw_val.strip())
+                    data.append({'date': d, 'adj_close': adj_close})
+                except (ValueError, KeyError):
                     continue  # Skip invalid rows
 
         if not data:

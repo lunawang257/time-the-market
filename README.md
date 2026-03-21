@@ -68,6 +68,12 @@ python time-the-market.py --input-file-no-dividends sp500-no-dividend.csv --divi
 - `-byp, --skip-best-year-percent`: Percentage of best performing years to skip
 - `-wyp, --skip-worst-year-percent`: Percentage of worst performing years to skip
 
+### Month return thresholds (3rd Friday month start)
+These options use a separate monthly return definition: each month’s level is the **adjusted close on the third Friday** of that calendar month. If that date has no row in your data (e.g. market holiday), the **previous calendar day** is used; if that also has no quote, the next trading day **on or after** that Friday within the same month is used. The monthly return is the percentage change from the **prior month’s** anchor to the **current month’s** anchor.
+
+- `-bmpct PCT, --skip-best-month-pct-threshold`: Skip every month whose gain vs the prior month’s anchor is **strictly greater than** `PCT` (e.g. `-bmpct 5` skips months with more than 5% gain).
+- `-wmpct PCT, --skip-worst-month-pct-threshold`: Skip every month whose loss vs the prior month’s anchor is **strictly worse than** `-PCT` (e.g. `-wmpct 5` skips months with a return below -5%).
+
 ### Output Options
 - `--output-file-with-dividends`: Save dividend-adjusted data to CSV file
 

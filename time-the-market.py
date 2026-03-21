@@ -7,10 +7,12 @@ the best and worst performing days based on daily price changes.
 """
 
 import argparse
+import calendar
 import csv
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import sys
+from typing import Optional
 
 # ANSI color codes for terminal output
 class Colors:
@@ -254,6 +256,95 @@ def calculate_monthly_returns(data):
             })
 
     return result
+
+
+def third_friday_of_month(year: int, month: int) -> date:
+    """Calendar third Friday of the given month."""
+    weeks = calendar.monthcalendar(year, month)
+    fridays = [w[calendar.FRIDAY] for w in weeks if w[calendar.FRIDAY] != 0]
+    return date(year, month, fridays[2])
+
+
+def resolve_month_start_trading_day(year: int, month: int, trading_dates: set) -> Optional[date]:
+    """
+    Month start = third Friday of the month; if that date has no quote (e.g. holiday),
+    use the calendar day before the third Friday. If neither has data, use the next
+    trading day in that month (on or after the third Friday).
+    """
+    third_fri = third_friday_of_month(year, month)
+    day_before = third_fri - timedelta(days=1)
+    for d in (third_fri, day_before):
+        if d in trading_dates:
+            return d
+    d = third_fri + timedelta(days=1)
+    _, last = calendar.monthrange(year, month)
+    end = date(year, month, last)
+    while d <= end:
+        if d in trading_dates:
+            return d
+        d += timedelta(days=1)
+    return None
+
+
+def calculate_monthly_returns_third_friday(data):
+    """
+    Monthly return from the previous month's start anchor to this month's start anchor.
+    Each month's anchor is the third Friday of that month; if not a trading day in data,
+    use the nearest prior trading day in the calendar, else the next trading day in that month.
+    """
+    if not data:
+        return []
+
+    trading_dates = {row['date'].date() for row in data}
+    date_to_close = {}
+    for row in data:
+        date_to_close[row['date'].date()] = row['adj_close']
+
+    monthly_data = {}
+    for item in data:
+        ym = (item['date'].year, item['date'].month)
+        monthly_data.setdefault(ym, []).append(item)
+    sorted_months = sorted(monthly_data.keys())
+
+    result = []
+    prev_anchor_date = None
+    prev_price = None
+
+    for year, month in sorted_months:
+        anchor_d = resolve_month_start_trading_day(year, month, trading_dates)
+        if anchor_d is None:
+            continue
+        price = date_to_close[anchor_d]
+        anchor_dt = datetime(anchor_d.year, anchor_d.month, anchor_d.day)
+
+        if prev_anchor_date is None:
+            monthly_return = 0.0
+        else:
+            monthly_return = ((price - prev_price) / prev_price) * 100
+
+        result.append({
+            'date': anchor_dt,
+            'adj_close': price,
+            'monthly_return': monthly_return,
+        })
+        prev_anchor_date = anchor_d
+        prev_price = price
+
+    return result
+
+
+def skip_months_by_return_pct_threshold(data, best_pct_threshold, worst_pct_threshold):
+    """
+    Skip months where monthly return is above best_pct_threshold (gain vs prior anchor)
+    or below -worst_pct_threshold (loss vs prior anchor). Thresholds None are ignored.
+    """
+    skip_dates = set()
+    for row in data:
+        if best_pct_threshold is not None and row['monthly_return'] > best_pct_threshold:
+            skip_dates.add(row['date'])
+        if worst_pct_threshold is not None and row['monthly_return'] < -worst_pct_threshold:
+            skip_dates.add(row['date'])
+    return [row for row in data if row['date'] not in skip_dates]
 
 
 def calculate_yearly_returns(data):
@@ -775,6 +866,22 @@ Examples:
     )
 
     parser.add_argument(
+        '-bmpct', '--skip-best-month-pct-threshold',
+        type=float,
+        default=None,
+        metavar='PCT',
+        help='Skip months whose gain vs prior month (3rd-Fri anchors) exceeds PCT%% (default: disabled)'
+    )
+
+    parser.add_argument(
+        '-wmpct', '--skip-worst-month-pct-threshold',
+        type=float,
+        default=None,
+        metavar='PCT',
+        help='Skip months whose loss vs prior month (3rd-Fri anchors) exceeds PCT%% (default: disabled)'
+    )
+
+    parser.add_argument(
         '-byp', '--skip-best-year-percent',
         type=float,
         default=0.0,
@@ -1032,6 +1139,63 @@ Examples:
                     if len(worst_months_sorted) > 10:
                         print(f"  ... and {len(worst_months_sorted) - 10} more months")
 
+        if (
+            args.skip_best_month_pct_threshold is not None
+            or args.skip_worst_month_pct_threshold is not None
+        ):
+            print("\nSkipping months by 3rd-Friday month-start returns vs prior month...")
+            monthly_3f = calculate_monthly_returns_third_friday(data)
+            if args.skip_best_month_pct_threshold is not None:
+                print(
+                    f"  Skip month if gain vs prior anchor > {args.skip_best_month_pct_threshold:.4g}%"
+                )
+            if args.skip_worst_month_pct_threshold is not None:
+                print(
+                    f"  Skip month if loss vs prior anchor > {args.skip_worst_month_pct_threshold:.4g}%"
+                )
+            filtered_3f = skip_months_by_return_pct_threshold(
+                monthly_3f,
+                args.skip_best_month_pct_threshold,
+                args.skip_worst_month_pct_threshold,
+            )
+            kept_dates = {r['date'] for r in filtered_3f}
+            removed_rows = [r for r in monthly_3f if r['date'] not in kept_dates]
+
+            ann = calculate_annualized_return_from_monthly_returns(filtered_3f)
+            acc = calculate_accumulated_return_from_monthly_returns(filtered_3f)
+            print(
+                f"Annualized return after threshold month skips (3rd-Fri series): "
+                f"{colored_text(f'{ann:.2f}%', Colors.GREEN)}"
+            )
+            diff_ann = ann - original_annualized_return
+            diff_acc = acc - original_accumulated_return
+            print(f"Annualized return difference: {diff_ann:+.2f}%")
+            print(
+                f"Accumulated return after threshold month skips: "
+                f"{colored_text(f'{acc/100:.1f}x', Colors.ORANGE)}"
+            )
+            print(f"Accumulated return difference: {diff_acc/100:+.1f}x")
+
+            print(f"\n3rd-Friday monthly series statistics:")
+            print(f"  Months in series: {len(monthly_3f)}")
+            print(f"  Months after filtering: {len(filtered_3f)}")
+            print(f"  Months removed: {len(removed_rows)}")
+            if monthly_3f:
+                pct_skipped = len(removed_rows) / len(monthly_3f) * 100
+                print(f"  Percentage of months skipped: {pct_skipped:.2f}%")
+
+            if removed_rows:
+                removed_sorted = sorted(
+                    removed_rows, key=lambda x: abs(x['monthly_return']), reverse=True
+                )
+                print(f"\nMonths skipped by threshold (by |return|, up to 15):")
+                for row in removed_sorted[:15]:
+                    print(
+                        f"  {row['date'].date()}: {row['monthly_return']:.2f}%"
+                    )
+                if len(removed_sorted) > 15:
+                    print(f"  ... and {len(removed_sorted) - 15} more months")
+
         # Skip best and worst years
         if skip_best_years > 0 or skip_worst_years > 0:
             print(f"\nSkipping {skip_best_years} best years and {skip_worst_years} worst years...")
@@ -1082,7 +1246,16 @@ Examples:
                     if len(worst_years_sorted) > 10:
                         print(f"  ... and {len(worst_years_sorted) - 10} more years")
 
-        if skip_best_days == 0 and skip_worst_days == 0 and skip_best_months == 0 and skip_worst_months == 0 and skip_best_years == 0 and skip_worst_years == 0:
+        if (
+            skip_best_days == 0
+            and skip_worst_days == 0
+            and skip_best_months == 0
+            and skip_worst_months == 0
+            and skip_best_years == 0
+            and skip_worst_years == 0
+            and args.skip_best_month_pct_threshold is None
+            and args.skip_worst_month_pct_threshold is None
+        ):
             print("No days, months, or years skipped (all skip parameters are 0)")
 
     except Exception as e:
